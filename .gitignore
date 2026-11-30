@@ -6,3 +6,4 @@ _build/
 .corpus*
 .demo-corpus/
 .corpus-min/
+*.bin
