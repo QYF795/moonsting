@@ -56,6 +56,9 @@ check "build wasm-gc"  moon build --target wasm-gc
 check "cross-backend utf8" \
   moon run cli --target native -- cross --target utf8 --max-execs 40
 
+# The regression-test generator must produce something that compiles and runs.
+check "emitted regression test compiles" bash script/verify-emit-test.sh
+
 # The two standard-library targets, at a size that would surface a regression in
 # `@json` or `@bigint` quickly.
 check "stdlib @json 50k"   moon run cli --target wasm-gc -- run --target stdjson --max-execs 50000

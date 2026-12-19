@@ -772,3 +772,35 @@ mismatch : 0
 - 没提 bigint 那条（复现不了，理由在 `docs/upstream-issues.md` 第 2 节）。
 
 **为什么值得花这半小时**：验收讲"与 MoonBit 生态的相关性"。一个只在自己仓库里跑的工具，相关性是自证的；一条被上游看到的具体反馈，相关性是可验证的。而且这条反馈不是"你们有个 bug"，是"这里有块数据，接出来对下游有用"——对维护者来说成本低、收益明确。
+---
+
+### D27 · 12/19 · 验收未通过，原因：回归生成的测试编译不了
+
+**反馈**：*回归生成器输出的测试含未定义调用和占位预期值，无法直接编译运行，不满足申报的可复用回归交付。*
+
+**说的没错。** `--emit-test` 的输出一直是：
+
+```moonbit
+let output = varint(input)          // varint() 不存在
+assert_eq(output, "<expected>")     // 占位值
+```
+
+我在 `docs/case-varint.md` 里甚至自己写过"生成的测试是**脚手架**，不是成品：它不知道你的函数签名，所以留了 TODO"——然后 README、验收、申报书里写的是"可直接粘进仓库的 `moon test` 块"。**这两句话不能同时成立。** 应该早点把文档里的措辞改成事实，或者把生成器做到配得上那句话。
+
+**修法**：让生成器说一个它真的知道的判据——oracle。
+
+1. 新增公开 API `@api.verdict(target, input) -> String`：对一条输入跑该 target 的 oracle 检查，返回 `""`（通过）或违规详情。
+2. 重写模板：只用 `@core.parse_hex` 与 `@api.verdict`，断言"oracle 接受这条输入"，并在注释里给出需要声明的包导入。
+3. 语义：**它现在会失败**（`the oracle still rejects this input`）——bug 还在，测试就该红；修好后变绿，从此保护这次修复。
+
+**验证（这次是真的编译了）**：`script/verify-emit-test.sh` 把 `--emit-test` 的真实输出放进 `api/` 包当白盒测试（`@api.verdict` → `verdict`），跑 `moon test`：
+
+```
+PASS  emitted test compiled and ran; it fails on its assertion as designed
+```
+
+再补一条"已修 bug 的绿示例"：protobuf 的 tag 截断（0.4.0 已修）用同样的模板断言通过，证明模板是双向的。
+
+**教训**：一个"模板"只要里面还有 TODO，就不能叫"可直接粘贴的测试"。把不确定的东西写成确定，或者把承诺降到事实——这次是前者。
+
+**改动**：`api/api.mbt`（新增 verdict）、`report/report.mbt`（模板）、`script/verify-emit-test.sh`、`api/api_test.mbt`（3 条新测试 + 1 条已修示例）、文档若干；测试 145/126/126 → **148/129/129**，发布 0.8.0。

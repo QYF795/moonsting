@@ -111,11 +111,28 @@ pub fn jsonl(session : @engine.Session) -> String {
 }
 
 ///|
-/// A MoonBit test the author can paste into their package. `expected` is the
-/// value the oracle says is *correct*, so the test fails until the bug is
-/// fixed — which is the point.
+/// A complete, compilable MoonBit test for one finding — copy it into any
+/// package that imports `QYF795/moonsting/api` and `QYF795/moonsting/core`.
+///
+/// The test calls `@api.verdict(target, input)`, the same oracle check the
+/// fuzzer ran when it reported this finding. `""` means the oracle accepts the
+/// input; any other string is the violation detail.
+///
+/// So the assertion is "the oracle accepts this input". **It fails while the
+/// finding is present** — that is what makes it a regression test: fix the bug
+/// and it turns green; break it again and it turns red.
+///
+/// No placeholder values and no unresolved names: the only identifiers in the
+/// body are `@core.parse_hex` and `@api.verdict`.
 pub fn regression_test(f : @core.Finding) -> String {
   let sb = StringBuilder()
+  sb.write_string("/// Needs, in this package's moon.pkg:\n")
+  sb.write_string("///   import {\n")
+  sb.write_string("///     \"QYF795/moonsting/api\",\n")
+  sb.write_string("///     \"QYF795/moonsting/core\",\n")
+  sb.write_string("///   }\n")
+  sb.write_string("/// Asserts the oracle accepts this input: it fails while the\n")
+  sb.write_string("/// finding is present, and passes once it is fixed.\n")
   sb.write_string("///|\n")
   sb.write_string(
     "test \"regress: " +
@@ -127,13 +144,15 @@ pub fn regression_test(f : @core.Finding) -> String {
   sb.write_string(
     "  // found by moonsting at exec " + f.exec().to_string() + "\n",
   )
-  sb.write_string("  // " + @core.short(f.detail(), 100) + "\n")
+  sb.write_string("  // the oracle reported: " + @core.short(f.detail(), 100) + "\n")
   sb.write_string(
     "  let input = @core.parse_hex(\"" + @core.hex_all(f.input()) + "\")\n",
   )
-  sb.write_string("  // TODO: replace with the failing call\n")
-  sb.write_string("  let output = " + f.target() + "(input)\n")
-  sb.write_string("  assert_eq(output, \"<expected>\")\n")
+  sb.write_string("  assert_eq(\n")
+  sb.write_string("    @api.verdict(\"" + f.target() + "\", input),\n")
+  sb.write_string("    \"\",\n")
+  sb.write_string("    msg=\"the oracle still rejects this input\",\n")
+  sb.write_string("  )\n")
   sb.write_string("}\n")
   sb.to_string()
 }

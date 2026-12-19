@@ -96,31 +96,41 @@ if shift >= 32 && b != 0 { return "err:overflow" }
 $ moonsting run --target varint --seed 1 --max-execs 20000 --emit-test
 ```
 
-（下面是这次运行的真实输出，抓到的是同类反例 `ffff80ff0f`，格式与前者完全相同）
+（下面是这次运行的真实输出，抓到的反例是 `ffffffff34`；换一个 seed 会得到别的输入，格式完全相同）
 
 ```
+/// Needs, in this package's moon.pkg:
+///   import {
+///     "QYF795/moonsting/api",
+///     "QYF795/moonsting/core",
+///   }
+/// Asserts the oracle accepts this input: it fails while the
+/// finding is present, and passes once it is fixed.
 ///|
 test "regress: varint #5" {
-  // found by moonsting at exec 382
-  // expected v:4292886527 got v:-2080769
-  let input = @core.parse_hex("ffff80ff0f")
-  // TODO: replace with the failing call
-  let output = varint(input)
-  assert_eq(output, "<expected>")
+  // found by moonsting at exec 304
+  // the oracle reported: expected v:12348030975 got v:-536870913
+  let input = @core.parse_hex("ffffffff34")
+  assert_eq(
+    @api.verdict("varint", input),
+    "",
+    msg="the oracle still rejects this input",
+  )
 }
 ```
 
-生成的测试是**脚手架**，不是成品：它不知道你的函数签名，所以留了 `TODO`。但它把三件最容易丢的东西固定下来了——输入字节、期望值、以及"这是哪次执行发现的"。把它改成
+这是一段**完整、可编译**的测试：只有两个公开标识符（`@core.parse_hex`、`@api.verdict`），没有占位符。
+`@api.verdict(target, input)` 就是 fuzzer 当初报出 finding 时跑的那次 oracle 检查——返回 `""` 表示通过，否则是违规详情。
 
-```moonbit
-test "regress: varint 32-bit truncation" {
-  let input = @core.parse_hex("92ffffff0f")
-  assert_eq(varint_fast(input), varint_ref(input))
-}
-```
+**它现在会失败**（`the oracle still rejects this input`）——这是对的：这个 bug 还在。
+修好之后它变绿，并且从此保护这次修复；再退化就红。这就是"回归测试"的意思。
 
-就得到了一个永远不会再退化的用例。
+粘进去需要两步（和前文 §6 一样）：
 
+1. 你的 `moon.mod` 里有 `QYF795/moonsting`（`moon add QYF795/moonsting`）；
+2. 你的包 `moon.pkg` 里 `import { "QYF795/moonsting/api", "QYF795/moonsting/core" }`。
+
+`script/verify-emit-test.sh` 会真的把生成出来的测试放进一个包、`moon test` 跑一遍，确认它**编译通过并且按设计失败**。
 ## 7. 放进 CI
 
 ```bash

@@ -6,6 +6,25 @@ pub struct Run {
 }
 
 ///|
+/// Run one input through a registered target and return the oracle's verdict:
+/// `""` when the oracle accepts the input, otherwise the violation detail (the
+/// same string the fuzzer prints for a finding).
+///
+/// This is the single call a generated regression test needs. It is the same
+/// check the fuzzer ran when it reported the finding, so "the test passes"
+/// means exactly "the finding is gone". Unknown target names come back as a
+/// message rather than a panic, so a typo in a generated test is readable.
+pub fn verdict(target : String, input : Bytes) -> String {
+  match @targets.find(target) {
+    None => "unknown target: " + target
+    Some(case) => {
+      let output = case.target().run(input)
+      case.oracle().check(input, output)
+    }
+  }
+}
+
+///|
 /// Look up a target by name and fuzz it. `None` means "no such target", which
 /// callers are expected to turn into a usage error rather than a crash.
 pub fn fuzz(target : String, config : @core.Config) -> Run? {

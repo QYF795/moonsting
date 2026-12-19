@@ -85,6 +85,29 @@ moon run cli --target wasm-gc -- list
 
 > 小提醒：被 `Ctrl-C` 或强杀打断的运行，可能在当前目录留下 `.moonsting-*` 临时文件（批次、结果、启动脚本）。它们已在 `.gitignore` 里，手动删除即可——没有 `readdir` 就没法在启动时自动清理，这是 stdlib 的边界，不是懒得写。
 
+## 回归测试：`--emit-test`
+
+`--emit-test` 把第一条 finding 变成一段**完整可编译**的 MoonBit 测试，直接粘进包里就能 `moon test`：
+
+```moonbit
+///|
+test "regress: varint #5" {
+  // found by moonsting at exec 304
+  // the oracle reported: expected v:12348030975 got v:-536870913
+  let input = @core.parse_hex("ffffffff34")
+  assert_eq(
+    @api.verdict("varint", input),
+    "",
+    msg="the oracle still rejects this input",
+  )
+}
+```
+
+- 只用两个公开标识符：`@core.parse_hex`、`@api.verdict`。
+- `@api.verdict(target, input)` 返回 oracle 对这条输入的判定：`""` 通过，否则是违规详情——就是 fuzzer 当初报告时跑的那次检查。
+- **它现在会失败**，因为那个 bug 还在。修好后变绿，从此保护这次修复。这就是回归测试。
+- 粘进你的包时，在 `moon.pkg` 里声明 `QYF795/moonsting/api` 与 `QYF795/moonsting/core`（见 [docs/使用指南.md](docs/使用指南.md) §7.1）。
+- `script/verify-emit-test.sh` 会真的编译并运行这段输出，确认它通过编译、并按设计失败。
 ## 反馈信号：插桩优先，形状兜底
 
 引擎不需要知道 target 有没有插桩——它只看"这次执行报了没有"：
@@ -235,7 +258,7 @@ api/       对外入口（embedder 用）
 cli/       参数解析
 ```
 
-8,624 行实现 + 1,661 行测试，11 个包，145（native）/ 126（wasm-gc）/ 126（js）个测试全绿；`moon check --deny-warn` 三后端干净。
+8,661 行实现 + 1,696 行测试，11 个包，148（native）/ 129（wasm-gc）/ 129（js）个测试全绿；`moon check --deny-warn` 三后端干净。
 
 ## 限制与下一步
 

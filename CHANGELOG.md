@@ -2,6 +2,12 @@
 
 按发布的版本倒序。每条都对应 `git log` 里的提交，写的是"为什么"，细节在 [DEVLOG.md](DEVLOG.md)。
 
+## 0.8.0 — 2026-12-19
+
+- **修 `--emit-test` 的输出不可编译**（验收反馈）：原来的模板里是 `varint(input)`（不存在的函数）和 `assert_eq(output, "<expected>")`（占位值）。现在是完整测试：只调用 `@core.parse_hex` 和新增的 `@api.verdict(target, input)`，断言 oracle 接受该输入（`""`），并注明需要的包导入。它编译通过、当前按设计失败（bug 还在），修好后变绿。
+- 新增 `@api.verdict(target, input) -> String`：跑一次 oracle 检查，返回 `""` 或违规详情。
+- 新增 `script/verify-emit-test.sh`：把 `--emit-test` 的真实输出放进一个包、`moon test` 一遍，确认它编译并按设计失败；healthcheck 增加这一项。
+
 ## 0.7.0 — 2026-11-24
 
 - **`cross` 子命令**：跨后端差分。同一批输入（种子 + 变异）分别在本地进程和另一后端执行，逐字节比较输出；不一致即 `[mismatch]`。实测 `utf8`/`protobuf`/`varint` 各 120 条输入，0 处分歧。
