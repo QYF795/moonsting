@@ -125,26 +125,41 @@ pub fn jsonl(session : @engine.Session) -> String {
 /// No placeholder values and no unresolved names: the only identifiers in the
 /// body are `@core.parse_hex` and `@api.verdict`.
 pub fn regression_test(f : @core.Finding) -> String {
+  match f.kind() {
+    @core.FindingKind::Crash => crash_finding_note(f)
+    _ => oracle_regression_test(f)
+  }
+}
+
+///|
+/// The test for a finding that is an oracle rejection (mismatch or violation).
+fn oracle_regression_test(f : @core.Finding) -> String {
   let sb = StringBuilder()
   sb.write_string("/// Needs, in this package's moon.pkg:\n")
   sb.write_string("///   import {\n")
   sb.write_string("///     \"QYF795/moonsting/api\",\n")
   sb.write_string("///     \"QYF795/moonsting/core\",\n")
   sb.write_string("///   }\n")
-  sb.write_string("/// Asserts the oracle accepts this input: it fails while the\n")
+  sb.write_string(
+    "/// Asserts the oracle accepts this input: it fails while the\n",
+  )
   sb.write_string("/// finding is present, and passes once it is fixed.\n")
   sb.write_string("///|\n")
+  // The exec index in the name keeps two findings of the same target and
+  // length from producing two tests with the same name.
   sb.write_string(
     "test \"regress: " +
     f.target() +
-    " #" +
-    f.input().length().to_string() +
+    " @exec " +
+    f.exec().to_string() +
     "\" {\n",
   )
   sb.write_string(
     "  // found by moonsting at exec " + f.exec().to_string() + "\n",
   )
-  sb.write_string("  // the oracle reported: " + @core.short(f.detail(), 100) + "\n")
+  sb.write_string(
+    "  // the oracle reported: " + @core.short(f.detail(), 100) + "\n",
+  )
   sb.write_string(
     "  let input = @core.parse_hex(\"" + @core.hex_all(f.input()) + "\")\n",
   )
@@ -154,6 +169,48 @@ pub fn regression_test(f : @core.Finding) -> String {
   sb.write_string("    msg=\"the oracle still rejects this input\",\n")
   sb.write_string("  )\n")
   sb.write_string("}\n")
+  sb.to_string()
+}
+
+///|
+/// A crash finding is a different animal: running the input in-process aborts
+/// the whole test runner, so a generated `moon test` would have no failing
+/// assertion — just a dead process. Instead of pretending, say so and give the
+/// command that reproduces it under the isolating runner.
+fn crash_finding_note(f : @core.Finding) -> String {
+  let sb = StringBuilder()
+  sb.write_string(
+    "// moonsting: CRASH finding — the target aborted on this input.\n",
+  )
+  sb.write_string(
+    "// A crash cannot be turned into an in-process `moon test`: the\n",
+  )
+  sb.write_string(
+    "// test runner would abort with the target instead of reporting\n",
+  )
+  sb.write_string("// a failing assertion. No test block is emitted for it.\n")
+  sb.write_string("//\n")
+  sb.write_string(
+    "// Input (" +
+    f.input().length().to_string() +
+    "B): " +
+    @core.hex_all(f.input()) +
+    "\n",
+  )
+  sb.write_string("// " + @core.short(f.detail(), 100) + "\n")
+  sb.write_string("//\n")
+  sb.write_string("// Reproduce it under the isolating runner:\n")
+  sb.write_string(
+    "//   moonsting run --target " +
+    f.target() +
+    " --isolate --seed-input " +
+    @core.hex_all(f.input()) +
+    "\n",
+  )
+  sb.write_string("//\n")
+  sb.write_string(
+    "// Fix the crash; the finding then disappears from the isolated run.\n",
+  )
   sb.to_string()
 }
 

@@ -804,3 +804,32 @@ PASS  emitted test compiled and ran; it fails on its assertion as designed
 **教训**：一个"模板"只要里面还有 TODO，就不能叫"可直接粘贴的测试"。把不确定的东西写成确定，或者把承诺降到事实——这次是前者。
 
 **改动**：`api/api.mbt`（新增 verdict）、`report/report.mbt`（模板）、`script/verify-emit-test.sh`、`api/api_test.mbt`（3 条新测试 + 1 条已修示例）、文档若干；测试 145/126/126 → **148/129/129**，发布 0.8.0。
+---
+
+### D28 · 12/20 · 修完回归生成器之后，顺着找出来的三个真问题
+
+`--emit-test` 修好（0.8.0）之后又按"它是不是对所有 finding 都对"去复查，发现三件事。
+
+**1. 崩溃类 finding 生成的测试会把测试进程直接带走**
+
+`--emit-test` 对 `boom` 的 crash finding 也生成了 `assert_eq(@api.verdict("boom", input), "")`。编译没问题，但 `verdict` 在进程内调用 `boom` target → abort → 整个 `moon test` 进程死掉，没有断言失败。改成：Crash finding 输出一段说明 + 隔离复现命令，不生成 `test` 块。`--seed-input de --isolate`（修好种子隔离之后）就是那条可复现的命令。
+
+**2. 测试名可能重复**
+
+名字原来是 `"regress: <target> #<len>"`。varint 的两条 finding 都是 5 字节 → 两个同名测试；MoonBit 会报 `duplicate_test` 警告。改成 `"regress: <target> @exec <exec>"`，exec 序号每个 finding 唯一。
+
+**3. 种子输入从来没有做过 oracle 检查（而且隔离模式下它在父进程里跑）**
+
+`Session::prime` 只记录覆盖率和语料，没调用 oracle。后果：
+- `moonsting run --target varint --seed-input ffffffff34 --max-execs 50` → **0 findings**（这条输入明明是给定 bug 的）。
+- `moonsting run --target boom --isolate --seed-input de` → 父进程直接 abort（exit 0xC0000409）。隔离的承诺"panic 不会杀死 run"对种子不成立。
+
+修法：
+- `prime` 改调 `consider_seed`，对每颗种子做与候选输入相同的 oracle 判定；
+- 隔离模式下改调 `prime_isolated`：非空种子打包成一批交给 `execute_chunk`/`absorb`（空种子仍走进程内——hex 批格式带不了空行，而且内置种子里的空输入不会崩）。
+
+副作用：varint 的种子 `ffffffff0f` 本来就触发 bug，所以 20k 的 findings 从 2 变 **3**，签名 16→18；utf8/arff/ini 等因种子处理变化签名也略有变化（124/37/26）。**这是预料中的**：种子以前被当成"保证安全"的输入，现在和其他输入一样会报 finding。
+
+还顺手把 `moon` 生成的 `*.mbti` 加进 `.gitignore`、删掉工作区里未跟踪的 12 个生成文件。
+
+**验证**：`--seed-input ffffffff34` 现在立刻报 finding；`--isolate --seed-input de` 跑完给出 `[crash] boom input=de`（exit 0，父进程活着）；`--emit-test` 对 boom 输出说明块；test 152/133/133 全绿，healthcheck 16 项全过。

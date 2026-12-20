@@ -107,7 +107,7 @@ $ moonsting run --target varint --seed 1 --max-execs 20000 --emit-test
 /// Asserts the oracle accepts this input: it fails while the
 /// finding is present, and passes once it is fixed.
 ///|
-test "regress: varint #5" {
+test "regress: varint @exec 304" {
   // found by moonsting at exec 304
   // the oracle reported: expected v:12348030975 got v:-536870913
   let input = @core.parse_hex("ffffffff34")

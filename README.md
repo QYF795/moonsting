@@ -91,7 +91,7 @@ moon run cli --target wasm-gc -- list
 
 ```moonbit
 ///|
-test "regress: varint #5" {
+test "regress: varint @exec 304" {
   // found by moonsting at exec 304
   // the oracle reported: expected v:12348030975 got v:-536870913
   let input = @core.parse_hex("ffffffff34")
@@ -108,6 +108,7 @@ test "regress: varint #5" {
 - **它现在会失败**，因为那个 bug 还在。修好后变绿，从此保护这次修复。这就是回归测试。
 - 粘进你的包时，在 `moon.pkg` 里声明 `QYF795/moonsting/api` 与 `QYF795/moonsting/core`（见 [docs/使用指南.md](docs/使用指南.md) §7.1）。
 - `script/verify-emit-test.sh` 会真的编译并运行这段输出，确认它通过编译、并按设计失败。
+- **崩溃类 finding 例外**：在进程内跑它会终止整个测试进程，所以 `--emit-test` 对它不生成测试块，而是给出一段说明 + 隔离复现命令（`moonsting run --target boom --isolate --seed-input de`）。
 ## 反馈信号：插桩优先，形状兜底
 
 引擎不需要知道 target 有没有插桩——它只看"这次执行报了没有"：
@@ -258,7 +259,7 @@ api/       对外入口（embedder 用）
 cli/       参数解析
 ```
 
-8,661 行实现 + 1,696 行测试，11 个包，148（native）/ 129（wasm-gc）/ 129（js）个测试全绿；`moon check --deny-warn` 三后端干净。
+8,780 行实现 + 1,730 行测试，11 个包，152（native）/ 133（wasm-gc）/ 133（js）个测试全绿；`moon check --deny-warn` 三后端干净。
 
 ## 限制与下一步
 

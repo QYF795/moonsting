@@ -2,6 +2,15 @@
 
 按发布的版本倒序。每条都对应 `git log` 里的提交，写的是"为什么"，细节在 [DEVLOG.md](DEVLOG.md)。
 
+## 0.9.0 — 2026-12-20
+
+- **崩溃类 finding 不再生成一个会杀死测试进程的测试**：`--emit-test` 对 Crash finding 输出一段说明 + 隔离复现命令（`moonsting run --target boom --isolate --seed-input de`），不再生成 `test` 块——那样只会让 `moon test` 的进程直接 abort，没有可读的断言失败。
+- **测试名带上 exec 序号**（`regress: varint @exec 304`）：同一 target、同一长度的两条 finding 不再生成重名测试（MoonBit 对重名测试给 deprecation 警告）。
+- **种子也过 oracle**：`Session::prime` 以前只记录覆盖率、不做 oracle 检查，`--seed-input <坏输入>` 静默不报 finding。现在每颗种子都走与候选输入相同的判定（varint 的种子本身就触发 finding，20k 时 3 条）。
+- **隔离模式下种子也交给 worker**：`--isolate --seed-input de` 以前会在父进程里跑种子并直接 abort（崩溃隔离失效，退出码 0xC0000409）。现在种子批也走 `execute_chunk`/`absorb`。
+- `*.mbti` 加入 `.gitignore`。
+- 测试 152 native / 133 wasm-gc / 133 js。
+
 ## 0.8.0 — 2026-12-19
 
 - **修 `--emit-test` 的输出不可编译**（验收反馈）：原来的模板里是 `varint(input)`（不存在的函数）和 `assert_eq(output, "<expected>")`（占位值）。现在是完整测试：只调用 `@core.parse_hex` 和新增的 `@api.verdict(target, input)`，断言 oracle 接受该输入（`""`），并注明需要的包导入。它编译通过、当前按设计失败（bug 还在），修好后变绿。

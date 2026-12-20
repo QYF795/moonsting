@@ -23,7 +23,7 @@ pub fn run_isolated(
   let session = make(case, config)
   session.exe_ = exe
   session.shrink_ = shrink
-  session.prime(seeds)
+  session.prime_isolated(exe, seeds)
   session.drive_isolated(
     exe,
     if batch_size > 0 {
@@ -245,5 +245,61 @@ fn Session::run_batch_inproc(self : Session, batch : Array[Bytes]) -> Unit {
       }
     }
     i = i + 1
+  }
+}
+
+///|
+/// Seed handling for the isolated runner.
+///
+/// Seeds are inputs too, so they go through a worker like every other batch.
+/// Before this, `prime` ran them in the parent — `--seed-input de --isolate`
+/// on a target that aborts on 0xDE killed the fuzzer itself.
+///
+/// Empty seeds keep the old in-process path: a blank line cannot travel through
+/// the hex batch format (split_lines drops it), and none of the built-in
+/// targets crash on an empty input.
+fn Session::prime_isolated(
+  self : Session,
+  exe : String,
+  extra_seeds : Array[Bytes],
+) -> Unit {
+  let all : Array[Bytes] = []
+  let empties : Array[Bytes] = []
+  let seeds = self.case_.seeds()
+  let mut i = 0
+  while i < seeds.length() {
+    if seeds[i].length() > 0 {
+      all.push(seeds[i])
+    } else {
+      empties.push(seeds[i])
+    }
+    i = i + 1
+  }
+  let mut j = 0
+  while j < extra_seeds.length() {
+    if extra_seeds[j].length() > 0 {
+      all.push(extra_seeds[j])
+    } else {
+      empties.push(extra_seeds[j])
+    }
+    j = j + 1
+  }
+  let mut e = 0
+  while e < empties.length() {
+    self.consider_seed(empties[e])
+    e = e + 1
+  }
+  if all.length() == 0 {
+    return
+  }
+  match self.execute_chunk(exe, all) {
+    None =>
+      // No worker available: fall back to the in-process path rather than
+      // silently dropping the seeds.
+      self.prime(extra_seeds)
+    Some(chunk) => {
+      let (results, code) = chunk
+      self.absorb(all, results, code)
+    }
   }
 }

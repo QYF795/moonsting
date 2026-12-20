@@ -105,38 +105,43 @@ pub fn Session::replay(self : Session, input : Bytes) -> String {
 }
 
 ///|
+/// Evaluate one seed exactly like `step` evaluates a candidate: oracle first,
+/// then coverage.
+///
+/// Seeds used to skip the oracle check entirely, so `--seed-input` with an
+/// input that already violates the oracle reported nothing. They are inputs
+/// like any other and deserve the same verdict.
+fn Session::consider_seed(self : Session, seed : Bytes) -> Unit {
+  @cov.reset()
+  let output = self.case_.target().run(seed)
+  self.stats_.record_exec()
+  let verdict = self.case_.oracle().check(seed, output)
+  if verdict != "" {
+    self.record(seed, output, verdict)
+  } else {
+    self.stats_.record_accept()
+    if @cov.observed() > 0 {
+      ignore(self.buckets_.observe(@cov.fingerprint()))
+    } else {
+      ignore(self.buckets_.observe(@cov.signature(output, seed.length())))
+    }
+    if self.corpus_.add(seed, 0) {
+      self.pool_.push(seed)
+    }
+  }
+}
+
+///|
 fn Session::prime(self : Session, extra_seeds : Array[Bytes]) -> Unit {
   let seeds = self.case_.seeds()
   let mut i = 0
   while i < seeds.length() {
-    let seed = seeds[i]
-    @cov.reset()
-    let output = self.case_.target().run(seed)
-    self.stats_.record_exec()
-    if @cov.observed() > 0 {
-      ignore(self.buckets_.observe(@cov.fingerprint()))
-    } else {
-      ignore(self.buckets_.observe(@cov.signature(output, seed.length())))
-    }
-    if self.corpus_.add(seed, 0) {
-      self.pool_.push(seed)
-    }
+    self.consider_seed(seeds[i])
     i = i + 1
   }
   let mut j = 0
   while j < extra_seeds.length() {
-    let seed = extra_seeds[j]
-    @cov.reset()
-    let output = self.case_.target().run(seed)
-    self.stats_.record_exec()
-    if @cov.observed() > 0 {
-      ignore(self.buckets_.observe(@cov.fingerprint()))
-    } else {
-      ignore(self.buckets_.observe(@cov.signature(output, seed.length())))
-    }
-    if self.corpus_.add(seed, 0) {
-      self.pool_.push(seed)
-    }
+    self.consider_seed(extra_seeds[j])
     j = j + 1
   }
 }
