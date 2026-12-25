@@ -259,7 +259,7 @@ api/       对外入口（embedder 用）
 cli/       参数解析
 ```
 
-8,780 行实现 + 1,730 行测试，11 个包，152（native）/ 133（wasm-gc）/ 133（js）个测试全绿；`moon check --deny-warn` 三后端干净。
+8,803 行实现 + 1,732 行测试，11 个包，152（native）/ 133（wasm-gc）/ 133（js）个测试全绿；`moon check --deny-warn` 三后端干净。
 
 ## 限制与下一步
 
