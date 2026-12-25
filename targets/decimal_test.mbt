@@ -21,10 +21,10 @@ test "decimal: rejects malformed input" {
 
 ///|
 test "decimal: formats with two places" {
-  assert_eq(@targets.format_decimal(123).to_string(), b"1.23".to_string())
-  assert_eq(@targets.format_decimal(5).to_string(), b"0.05".to_string())
-  assert_eq(@targets.format_decimal(-123).to_string(), b"-1.23".to_string())
-  assert_eq(@targets.format_decimal(0).to_string(), b"0.00".to_string())
+  assert_eq(@targets.format_decimal(123), b"1.23")
+  assert_eq(@targets.format_decimal(5), b"0.05")
+  assert_eq(@targets.format_decimal(-123), b"-1.23")
+  assert_eq(@targets.format_decimal(0), b"0.00")
 }
 
 ///|
