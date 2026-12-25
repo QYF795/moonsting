@@ -21,10 +21,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     # GitHub's macOS arm64 runners are capacity constrained and sometimes cannot
     # be acquired at all ("job was not acquired by Runner of type hosted", after
-    # 15 minutes). That is an infrastructure failure, not a code failure, so the
-    # macOS leg is advisory: its result is still visible in the job list, but it
-    # does not turn the workflow red. Local verification on macOS-shaped code
-    # (the same commands) is what the acceptance doc points at.
+    # 15 minutes). `continue-on-error` did not save the run from that: on
+    # 2026-12-25 a push run went red exactly this way (a rerun then passed in
+    # 40 s). So macOS runs on the weekly schedule / manual dispatch only; push
+    # and PR runs are ubuntu + windows, which are available and deterministic.
+    if: ${{ matrix.os != 'macos-latest' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v5
@@ -70,6 +71,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    # Same rule as the test job: macOS is weekly / manual only, so a runner
+    # shortage on GitHub's arm64 pool cannot turn a push run red.
+    if: ${{ matrix.os != 'macos-latest' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v5

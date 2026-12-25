@@ -10,6 +10,7 @@
 - **隔离模式下种子也交给 worker**：`--isolate --seed-input de` 以前会在父进程里跑种子并直接 abort（崩溃隔离失效，退出码 0xC0000409）。现在种子批也走 `execute_chunk`/`absorb`。
 - `*.mbti` 加入 `.gitignore`。
 - 测试 152 native / 133 wasm-gc / 133 js。
+- **12-26 文档与 CI 修正**：验收文档还写着 v0.8.0 / 15 项自检，已更新为 v0.9.0 / 16 项；`continue-on-error` 对 "job was not acquired"（macOS arm64 runner 容量不足）不生效（12-25 实测该 run 变红），所以 macOS 的 test/native 腿只在每周 schedule / workflow_dispatch 跑，push 门禁只要求 ubuntu + windows。
 
 ## 0.8.0 — 2026-12-19
 

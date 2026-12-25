@@ -326,7 +326,7 @@ script/healthcheck.sh        # Linux / macOS / Git Bash
 script/healthcheck.ps1       # Windows
 ```
 
-它跑：三后端 `check --deny-warn` + 测试、六个"应当 0 finding"的 target 用 `--fail-on-finding` 跑一遍、两个标准库 target（`@json` 50k、`@bigint` 20k）——15 项，暖机后约 15 秒，任何一项失败就以非零码退出。
+它跑：三后端 `check --deny-warn` + 测试、六个"应当 0 finding"的 target 用 `--fail-on-finding` 跑一遍、两个标准库 target（`@json` 50k、`@bigint` 20k）——16 项，暖机后约 20 秒，任何一项失败就以非零码退出。
 
 CI 里对应一个 `healthcheck` job，每周一 03:00 UTC 自动跑，也可以手动触发（`gh workflow run ci.yml`）。上游 `@json` / `@bigint` 一旦变化，这条流水线会先知道。
 
